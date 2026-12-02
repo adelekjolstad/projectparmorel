@@ -4,6 +4,7 @@ import no.hvl.projectparmorel.qlearning.Action;
 import no.hvl.projectparmorel.qlearning.Error;
 import no.hvl.projectparmorel.qlearning.ErrorExtractor;
 import no.hvl.projectparmorel.qlearning.Model;
+import no.hvl.projectparmorel.qlearning.bpmn.BpmnErrorExtractor;
 import no.hvl.projectparmorel.qlearning.ecore.EcoreErrorExtractor;
 
 class PunishModificationOfModelPreference extends Preference implements InitializablePreference {
@@ -21,6 +22,9 @@ class PunishModificationOfModelPreference extends Preference implements Initiali
 		switch (model.getModelType()) {
 		case ECORE:
 			errorExtractor = new EcoreErrorExtractor();
+			break;
+		case BPMN2:
+			errorExtractor = new BpmnErrorExtractor();
 			break;
 		default:
 			throw new UnsupportedOperationException("This preference is not yet implemented for this model type.");

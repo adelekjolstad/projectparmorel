@@ -97,6 +97,17 @@ class BpmnQModelFixerTest {
 				PreferenceOption.PREFER_CLOSE_DISTANCE_TO_ORIGINAL, PreferenceOption.PREFER_MAINTAINABILITY));
 	}
 
+	@Test
+	public void allPreferencesInTheGuiCanBeUsed() throws Exception {
+		for (int id = 0; id <= 6; id++) {
+			PreferenceOption preference = PreferenceOption.valueOfID(id);
+			knowledge.clear();
+			File file = copy("g3_multiple_violations");
+			assertRepaired(preference.toString(), repair(file, preference));
+			Files.delete(file.toPath());
+		}
+	}
+
 	private QSolution repair(File file, PreferenceOption... preferences) throws Exception {
 		return (QSolution) new BpmnQModelFixer(Arrays.asList(preferences)).fixModel(file);
 	}
