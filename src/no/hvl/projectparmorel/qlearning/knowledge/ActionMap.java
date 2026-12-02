@@ -14,6 +14,7 @@ import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
 import no.hvl.projectparmorel.qlearning.Action;
+import no.hvl.projectparmorel.qlearning.bpmn.BpmnAction;
 import no.hvl.projectparmorel.qlearning.ecore.EcoreAction;
 import no.hvl.projectparmorel.qlearning.reward.PreferenceOption;
 
@@ -47,6 +48,9 @@ class ActionMap {
 				switch (type.getNodeValue()) {
 				case EcoreAction.TYPE:
 					action = new EcoreAction(actionElement);
+					break;
+				case BpmnAction.TYPE:
+					action = new BpmnAction(actionElement);
 					break;
 				default:
 					throw new UnsupportedOperationException(

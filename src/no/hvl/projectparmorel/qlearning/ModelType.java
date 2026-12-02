@@ -5,7 +5,8 @@ import java.util.HashSet;
 import java.util.Set;
 
 public enum ModelType {
-	ECORE(new HashSet<Integer>(Arrays.asList(1, 4)));
+	ECORE(new HashSet<Integer>(Arrays.asList(1, 4))),
+	BPMN2(new HashSet<Integer>());
 
 	private Set<Integer> unsupportedErrorCodes;
 
