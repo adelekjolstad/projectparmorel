@@ -14,7 +14,7 @@ public class PreferRepairingLowInContextHierarchyPreference extends Preference {
 	public int rewardActionForError(Model model, Error error, Action action) {
 		int reward = 0;
 		if (action.getContextId() == 1) {
-			reward -= 74 / 100 * weight;
+			reward -= 74 * weight / 100;
 		}
 		if (action.getContextId() == 2) {
 			reward += weight * 2 / 3;

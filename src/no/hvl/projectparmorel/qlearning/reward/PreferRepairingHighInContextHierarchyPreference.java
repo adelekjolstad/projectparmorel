@@ -19,7 +19,7 @@ public class PreferRepairingHighInContextHierarchyPreference extends Preference 
 		} else if (action.getContextId() == 2) {
 			reward += weight * 2 / 3;
 		} else if (action.getContextId() > 2) {
-			reward -= -74 / 100 * weight;
+			reward -= 74 * weight / 100;
 		}
 		return reward;
 	}
