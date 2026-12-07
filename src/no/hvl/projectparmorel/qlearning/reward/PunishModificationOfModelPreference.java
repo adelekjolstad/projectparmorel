@@ -42,10 +42,11 @@ class PunishModificationOfModelPreference extends Preference implements Initiali
 	int rewardActionForError(Model model, Error error, Action action) {
 		int reward = 0;
 		int numberOfErrorsAfter = errorExtractor.extractErrorsFrom(model.getRepresentationCopy(), false).size();
+		int fixed = numbersOfErrorsBeforeApplyingAction - numberOfErrorsAfter;
 
-		if ((numbersOfErrorsBeforeApplyingAction - numberOfErrorsAfter) > 1) {
-			reward = reward - (2 / 3 * weight * (numbersOfErrorsBeforeApplyingAction - numberOfErrorsAfter));
-		} else if ((numbersOfErrorsBeforeApplyingAction - numberOfErrorsAfter) != 0) {
+		if (fixed > 1) {
+			reward = reward - (2 * weight * fixed / 3);
+		} else if (fixed != 0) {
 			reward = reward + weight;
 		}
 		return reward;
