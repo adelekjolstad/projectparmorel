@@ -78,6 +78,16 @@ public class PreferenceWeightMap {
 	}
 
 	/**
+	 * Gets the stored weight, from this and previous executions, for the preference.
+	 * 
+	 * @param preference to get stored weight for
+	 * @return the stored weight, or 0 if nothing is stored for the preference
+	 */
+	public int getStoredWeightFor(PreferenceOption preference) {
+		return storedPreferenceMap.getOrDefault(preference.id, 0);
+	}
+
+	/**
 	 * Inserts the value for the specified preference id
 	 * 
 	 * @param preferenceId

@@ -37,6 +37,7 @@ public abstract class Action implements Comparable<Action> {
 	private final String XML_HIERARCHY_NAME = "hierarchy";
 	private final String XML_METHOD_NAME = "method";
 	private final String XML_PREFERENCEMAP_NAME = "preferenceMap";
+	private final String XML_PREFERENCE_NAME = "preference";
 	
 	private PreferenceWeightMap preferenceMap;
 	private double weight;
@@ -73,7 +74,7 @@ public abstract class Action implements Comparable<Action> {
 			contextId = Integer
 					.parseInt(actionElement.getElementsByTagName(XML_HIERARCHY_NAME).item(0).getTextContent());
 			method = getMethodFromString(actionElement.getElementsByTagName(XML_METHOD_NAME).item(0).getTextContent());
-			preferenceMap = new PreferenceWeightMap(actionElement.getElementsByTagName(XML_PREFERENCEMAP_NAME));
+			preferenceMap = new PreferenceWeightMap(actionElement.getElementsByTagName(XML_PREFERENCE_NAME));
 		} else {
 			throw new IOException("Could not instantiate action from node " + action.getNodeName());
 		}
@@ -209,11 +210,8 @@ public abstract class Action implements Comparable<Action> {
 	 * @param preferences
 	 */
 	public void influenceWeightFromPreferencesBy(double factor, List<PreferenceOption> preferences) {
-		for (PreferenceOption preference : preferenceMap.getAllPreferenceIds()) {
-			if (preferences.contains(preference)) {
-				int oldPreferenceValue = preferenceMap.getWeightFor(preference);
-				weight += oldPreferenceValue * factor;
-			}
+		for (PreferenceOption preference : preferences) {
+			weight += preferenceMap.getStoredWeightFor(preference) * factor;
 		}
 	}
 
