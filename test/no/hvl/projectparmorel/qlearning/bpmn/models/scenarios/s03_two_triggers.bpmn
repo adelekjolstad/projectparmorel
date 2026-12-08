@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Two start events with different triggers (message and timer) -->
+<bpmn2:definitions xmlns:bpmn2="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="defs_s03" targetNamespace="http://parmorel/g3">
+  <bpmn2:process id="P1" name="Order">
+    <bpmn2:startEvent id="Start_1" name="Order received"><bpmn2:outgoing>P1_F0</bpmn2:outgoing><bpmn2:messageEventDefinition id="Msg_1"/></bpmn2:startEvent>
+    <bpmn2:startEvent id="Start_2" name="Every Monday"><bpmn2:outgoing>P1_F1</bpmn2:outgoing><bpmn2:timerEventDefinition id="Timer_1"/></bpmn2:startEvent>
+    <bpmn2:task id="Task_1" name="Handle order"><bpmn2:incoming>P1_F0</bpmn2:incoming><bpmn2:incoming>P1_F1</bpmn2:incoming><bpmn2:outgoing>P1_F2</bpmn2:outgoing></bpmn2:task>
+    <bpmn2:endEvent id="End_1" name="Done"><bpmn2:incoming>P1_F2</bpmn2:incoming></bpmn2:endEvent>
+    <bpmn2:sequenceFlow id="P1_F0" sourceRef="Start_1" targetRef="Task_1"/>
+    <bpmn2:sequenceFlow id="P1_F1" sourceRef="Start_2" targetRef="Task_1"/>
+    <bpmn2:sequenceFlow id="P1_F2" sourceRef="Task_1" targetRef="End_1"/>
+  </bpmn2:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="P1">
+      <bpmndi:BPMNShape id="Start_1_di" bpmnElement="Start_1"><dc:Bounds x="162" y="122" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Start_2_di" bpmnElement="Start_2"><dc:Bounds x="162" y="252" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_1_di" bpmnElement="Task_1"><dc:Bounds x="290" y="100" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_1_di" bpmnElement="End_1"><dc:Bounds x="482" y="122" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="P1_F0_di" bpmnElement="P1_F0"><di:waypoint x="198" y="140"/><di:waypoint x="290" y="140"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="P1_F1_di" bpmnElement="P1_F1"><di:waypoint x="198" y="270"/><di:waypoint x="290" y="140"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="P1_F2_di" bpmnElement="P1_F2"><di:waypoint x="390" y="140"/><di:waypoint x="482" y="140"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn2:definitions>

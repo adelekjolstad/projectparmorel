@@ -75,6 +75,7 @@ public class BpmnTryG3Actions {
 		String context = ((EObject) error.getContexts().get(contextId)).eClass().getName();
 		System.out.println("    " + action.getName() + " on context " + contextId + " (" + context
 				+ ") -> errors left in saved file: " + extractErrors(BpmnTestModels.load(result)).size());
+		System.out.println("      " + BpmnRepairCheck.describe(BpmnTestModels.load(file), BpmnTestModels.load(result)));
 	}
 
 	private static List<Error> extractErrors(BpmnModel model) {

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Two alternative outcomes with different names -->
+<bpmn2:definitions xmlns:bpmn2="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="defs_s01" targetNamespace="http://parmorel/g3">
+  <bpmn2:process id="P1" name="Order">
+    <bpmn2:startEvent id="Start_1" name="Order received"><bpmn2:outgoing>P1_F0</bpmn2:outgoing></bpmn2:startEvent>
+    <bpmn2:exclusiveGateway id="Split" name="In stock?"><bpmn2:incoming>P1_F0</bpmn2:incoming><bpmn2:outgoing>P1_F1</bpmn2:outgoing><bpmn2:outgoing>P1_F2</bpmn2:outgoing></bpmn2:exclusiveGateway>
+    <bpmn2:task id="Task_1" name="Ship order"><bpmn2:incoming>P1_F1</bpmn2:incoming><bpmn2:outgoing>P1_F3</bpmn2:outgoing></bpmn2:task>
+    <bpmn2:task id="Task_2" name="Reject order"><bpmn2:incoming>P1_F2</bpmn2:incoming><bpmn2:outgoing>P1_F4</bpmn2:outgoing></bpmn2:task>
+    <bpmn2:endEvent id="End_1" name="Order shipped"><bpmn2:incoming>P1_F3</bpmn2:incoming></bpmn2:endEvent>
+    <bpmn2:endEvent id="End_2" name="Order rejected"><bpmn2:incoming>P1_F4</bpmn2:incoming></bpmn2:endEvent>
+    <bpmn2:sequenceFlow id="P1_F0" sourceRef="Start_1" targetRef="Split"/>
+    <bpmn2:sequenceFlow id="P1_F1" sourceRef="Split" targetRef="Task_1"/>
+    <bpmn2:sequenceFlow id="P1_F2" sourceRef="Split" targetRef="Task_2"/>
+    <bpmn2:sequenceFlow id="P1_F3" sourceRef="Task_1" targetRef="End_1"/>
+    <bpmn2:sequenceFlow id="P1_F4" sourceRef="Task_2" targetRef="End_2"/>
+  </bpmn2:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="P1">
+      <bpmndi:BPMNShape id="Start_1_di" bpmnElement="Start_1"><dc:Bounds x="162" y="122" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Split_di" bpmnElement="Split"><dc:Bounds x="315" y="115" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_1_di" bpmnElement="Task_1"><dc:Bounds x="450" y="100" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_2_di" bpmnElement="Task_2"><dc:Bounds x="450" y="230" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_1_di" bpmnElement="End_1"><dc:Bounds x="642" y="122" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_2_di" bpmnElement="End_2"><dc:Bounds x="642" y="252" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="P1_F0_di" bpmnElement="P1_F0"><di:waypoint x="198" y="140"/><di:waypoint x="315" y="140"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="P1_F1_di" bpmnElement="P1_F1"><di:waypoint x="365" y="140"/><di:waypoint x="450" y="140"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="P1_F2_di" bpmnElement="P1_F2"><di:waypoint x="365" y="140"/><di:waypoint x="450" y="270"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="P1_F3_di" bpmnElement="P1_F3"><di:waypoint x="550" y="140"/><di:waypoint x="642" y="140"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="P1_F4_di" bpmnElement="P1_F4"><di:waypoint x="550" y="270"/><di:waypoint x="642" y="270"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn2:definitions>
