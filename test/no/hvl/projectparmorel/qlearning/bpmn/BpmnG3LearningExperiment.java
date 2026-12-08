@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
 
 import no.hvl.projectparmorel.qlearning.ModelType;
 import no.hvl.projectparmorel.qlearning.QModelFixer;
+import no.hvl.projectparmorel.qlearning.QSolution;
 import no.hvl.projectparmorel.qlearning.reward.PreferenceOption;
 
 /**
@@ -25,7 +26,8 @@ import no.hvl.projectparmorel.qlearning.reward.PreferenceOption;
  * <ul>
  * <li>learning: as normal, without knowledge from before</li>
  * <li>random: only random choices, as a baseline</li>
- * <li>second-run: as normal, with the knowledge from one run before</li>
+ * <li>second-run: as normal, with the knowledge from one run before, where the best
+ * solution was rewarded</li>
  * </ul>
  * The best reward is the highest one any episode got for the model and the
  * preference. Run with the root of ParmorelRunnable as the working directory. The
@@ -68,9 +70,9 @@ public class BpmnG3LearningExperiment {
 						for (int number = 1; number <= RUNS; number++) {
 							knowledge.clear();
 							if (setting.equals("second-run")) {
-								repair(model, preference, false, recorder);
+								repair(model, preference, false, true, recorder);
 							}
-							Run run = repair(model, preference, setting.equals("random"), recorder);
+							Run run = repair(model, preference, setting.equals("random"), false, recorder);
 							runs.add(run);
 							for (int i = 0; i < run.rewards.size(); i++) {
 								best = Math.max(best, run.rewards.get(i));
@@ -95,8 +97,13 @@ public class BpmnG3LearningExperiment {
 		file.println(line);
 	}
 
-	private static Run repair(String model, PreferenceOption preference, boolean onlyRandom, EpisodeRecorder recorder)
-			throws Exception {
+	/**
+	 * Repairs the model once. With rewardBest, the best solution is rewarded and the
+	 * knowledge saved, as the strategies do for the solution they choose. Only then are
+	 * the preference values stored, so that the next run can remember them.
+	 */
+	private static Run repair(String model, PreferenceOption preference, boolean onlyRandom, boolean rewardBest,
+			EpisodeRecorder recorder) throws Exception {
 		// Remembered between runs otherwise.
 		ModelType.BPMN2.getUnsupportedErrorCodes().clear();
 		// The algorithm creates files next to the folder of the model.
@@ -112,7 +119,10 @@ public class BpmnG3LearningExperiment {
 			randomFactor.setDouble(fixer, 1.0);
 		}
 		recorder.run = new Run();
-		fixer.fixModel(file);
+		QSolution best = (QSolution) fixer.fixModel(file);
+		if (rewardBest) {
+			best.reward(true);
+		}
 		return recorder.run;
 	}
 
