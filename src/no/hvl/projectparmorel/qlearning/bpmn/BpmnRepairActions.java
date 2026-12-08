@@ -69,8 +69,14 @@ public class BpmnRepairActions {
 			BpmnDiagrams.addShape(event, firstNodes.get(0), bounds.getX() - SPACING - EVENT_SIZE / 2,
 					BpmnDiagrams.centerY(bounds), EVENT_SIZE);
 		}
+		FlowNode source = event;
+		if (firstNodes.size() > 1) {
+			source = addGatewayBeside(process, Bpmn2Factory.eINSTANCE.createExclusiveGateway(), event,
+					-(GATEWAY_SIZE + EVENT_SIZE) / 2 - SPACING);
+			addFlow(process, event, source);
+		}
 		for (FlowNode node : firstNodes) {
-			addFlow(process, event, node);
+			addFlow(process, source, node);
 		}
 		return true;
 	}
@@ -98,10 +104,33 @@ public class BpmnRepairActions {
 					bounds.getX() + bounds.getWidth() + SPACING + EVENT_SIZE / 2, BpmnDiagrams.centerY(bounds),
 					EVENT_SIZE);
 		}
+		FlowNode target = event;
+		if (lastNodes.size() > 1) {
+			target = addGatewayBeside(process, BpmnPaths.createJoinFor(lastNodes), event,
+					(GATEWAY_SIZE + EVENT_SIZE) / 2 + SPACING);
+		}
 		for (FlowNode node : lastNodes) {
-			addFlow(process, node, event);
+			addFlow(process, node, target);
+		}
+		if (target != event) {
+			addFlow(process, target, event);
 		}
 		return true;
+	}
+
+	/**
+	 * Adds the gateway where the event is, and moves the event the given distance.
+	 */
+	private static Gateway addGatewayBeside(org.eclipse.bpmn2.Process process, Gateway gateway, FlowNode event,
+			float distance) {
+		add(process, gateway, "Gateway");
+		Bounds bounds = BpmnDiagrams.getBounds(event);
+		if (bounds != null) {
+			BpmnDiagrams.addShape(gateway, event, BpmnDiagrams.centerX(bounds), BpmnDiagrams.centerY(bounds),
+					GATEWAY_SIZE);
+			BpmnDiagrams.moveHorizontally(event, distance);
+		}
+		return gateway;
 	}
 
 	/**
