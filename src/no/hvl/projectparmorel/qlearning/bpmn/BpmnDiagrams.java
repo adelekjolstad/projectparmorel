@@ -6,6 +6,7 @@ import java.util.List;
 
 import org.eclipse.bpmn2.BaseElement;
 import org.eclipse.bpmn2.FlowNode;
+import org.eclipse.bpmn2.MessageFlow;
 import org.eclipse.bpmn2.SequenceFlow;
 import org.eclipse.bpmn2.di.BPMNEdge;
 import org.eclipse.bpmn2.di.BPMNLabel;
@@ -101,6 +102,22 @@ class BpmnDiagrams {
 		}
 		edge.getWaypoint().remove(edge.getWaypoint().size() - 1);
 		edge.getWaypoint().addAll(connect(bounds, edge.getWaypoint().get(edge.getWaypoint().size() - 1), false));
+	}
+
+	/**
+	 * Moves one end of the edge of a message flow to the top or bottom of the node,
+	 * whichever faces the other end.
+	 */
+	static void reconnectMessageFlow(MessageFlow flow, FlowNode node, boolean isSource) {
+		BPMNEdge edge = find(flow, BPMNEdge.class);
+		Bounds bounds = getBounds(node);
+		if (edge == null || bounds == null || edge.getWaypoint().size() < 2) {
+			return;
+		}
+		int last = edge.getWaypoint().size() - 1;
+		Point other = edge.getWaypoint().get(isSource ? last : 0);
+		float y = other.getY() > centerY(bounds) ? bounds.getY() + bounds.getHeight() : bounds.getY();
+		edge.getWaypoint().set(isSource ? 0 : last, createPoint(centerX(bounds), y));
 	}
 
 	/**

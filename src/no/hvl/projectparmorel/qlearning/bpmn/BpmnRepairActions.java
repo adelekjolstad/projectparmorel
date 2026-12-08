@@ -15,6 +15,12 @@ import org.eclipse.bpmn2.EndEvent;
 import org.eclipse.bpmn2.ExclusiveGateway;
 import org.eclipse.bpmn2.FlowElement;
 import org.eclipse.bpmn2.FlowNode;
+import org.eclipse.bpmn2.ThrowEvent;
+import org.eclipse.bpmn2.MessageFlow;
+import org.eclipse.bpmn2.InteractionNode;
+import org.eclipse.bpmn2.Gateway;
+import org.eclipse.bpmn2.Event;
+import org.eclipse.bpmn2.CatchEvent;
 import org.eclipse.bpmn2.SequenceFlow;
 import org.eclipse.bpmn2.StartEvent;
 import org.eclipse.bpmn2.SubProcess;
@@ -99,10 +105,10 @@ public class BpmnRepairActions {
 	}
 
 	/**
-	 * Removes all start events but the first, which takes over their outgoing flows.
+	 * Removes all start events but one, which takes over their outgoing flows.
 	 */
 	public static boolean removeExtraStartEvents(org.eclipse.bpmn2.Process process) {
-		List<StartEvent> events = getAll(process, StartEvent.class);
+		List<StartEvent> events = eventToKeepFirst(getAll(process, StartEvent.class));
 		if (events.size() < 2) {
 			return false;
 		}
@@ -113,10 +119,10 @@ public class BpmnRepairActions {
 	}
 
 	/**
-	 * Removes all end events but the first, which takes over their incoming flows.
+	 * Removes all end events but one, which takes over their incoming flows.
 	 */
 	public static boolean removeExtraEndEvents(org.eclipse.bpmn2.Process process) {
-		List<EndEvent> events = getAll(process, EndEvent.class);
+		List<EndEvent> events = eventToKeepFirst(getAll(process, EndEvent.class));
 		if (events.size() < 2) {
 			return false;
 		}
@@ -127,13 +133,21 @@ public class BpmnRepairActions {
 	}
 
 	/**
-	 * Replaces the start events by the first of them followed by an exclusive
-	 * gateway, which chooses between the paths of the original start events.
+	 * Replaces the start events by one of them followed by an exclusive gateway,
+	 * which chooses between the paths of the original start events. If they all lead
+	 * to the same node, no gateway is needed.
 	 */
 	public static boolean mergeStartEvents(org.eclipse.bpmn2.Process process) {
-		List<StartEvent> events = getAll(process, StartEvent.class);
+		List<StartEvent> events = eventToKeepFirst(getAll(process, StartEvent.class));
 		if (events.size() < 2) {
 			return false;
+		}
+		Set<FlowNode> targets = new HashSet<>();
+		for (StartEvent event : events) {
+			event.getOutgoing().forEach(flow -> targets.add(flow.getTargetRef()));
+		}
+		if (targets.size() < 2) {
+			return removeExtraStartEvents(process);
 		}
 		StartEvent kept = events.get(0);
 		ExclusiveGateway gateway = Bpmn2Factory.eINSTANCE.createExclusiveGateway();
@@ -153,16 +167,20 @@ public class BpmnRepairActions {
 	}
 
 	/**
-	 * Replaces the end events by an exclusive gateway, which joins the paths to the
-	 * original end events, followed by the first of them.
+	 * Replaces the end events by a gateway, which joins the paths to the original
+	 * end events, followed by one of them. The type of the gateway matches how the
+	 * paths were split.
 	 */
 	public static boolean mergeEndEvents(org.eclipse.bpmn2.Process process) {
-		List<EndEvent> events = getAll(process, EndEvent.class);
+		List<EndEvent> events = eventToKeepFirst(getAll(process, EndEvent.class));
 		if (events.size() < 2) {
 			return false;
 		}
+		if (events.stream().mapToInt(event -> event.getIncoming().size()).sum() < 2) {
+			return removeExtraEndEvents(process);
+		}
 		EndEvent kept = events.get(0);
-		ExclusiveGateway gateway = Bpmn2Factory.eINSTANCE.createExclusiveGateway();
+		Gateway gateway = BpmnPaths.createJoinFor(events);
 		add(process, gateway, "Gateway");
 		Bounds bounds = BpmnDiagrams.getBounds(kept);
 		if (bounds != null) {
@@ -190,6 +208,13 @@ public class BpmnRepairActions {
 				delete(flow);
 			}
 		}
+		if (element instanceof Event) {
+			// A message flow can not be left without its source or target.
+			for (MessageFlow flow : getMessageFlows((Event) element)) {
+				BpmnDiagrams.remove(flow);
+				EcoreUtil.delete(flow, true);
+			}
+		}
 		BpmnDiagrams.remove(element);
 		EcoreUtil.delete(element, true);
 	}
@@ -208,8 +233,39 @@ public class BpmnRepairActions {
 		return names.isEmpty() ? nameIfUnnamed : String.join(" or ", names);
 	}
 
-	private static void deleteAllButFirst(List<? extends FlowNode> nodes) {
-		for (FlowNode node : nodes.subList(1, nodes.size())) {
+	/**
+	 * Puts the first event with an event definition, such as message, error or
+	 * terminate, first, since removing it would change what the process does.
+	 */
+	private static <T extends Event> List<T> eventToKeepFirst(List<T> events) {
+		for (int i = 1; i < events.size() && !hasDefinition(events.get(0)); i++) {
+			if (hasDefinition(events.get(i))) {
+				events.add(0, events.remove(i));
+			}
+		}
+		return events;
+	}
+
+	static boolean hasDefinition(Event event) {
+		return event instanceof CatchEvent && !((CatchEvent) event).getEventDefinitions().isEmpty()
+				|| event instanceof ThrowEvent && !((ThrowEvent) event).getEventDefinitions().isEmpty();
+	}
+
+	/**
+	 * Deletes all the events but the first, which takes over their message flows.
+	 */
+	private static void deleteAllButFirst(List<? extends Event> nodes) {
+		Event kept = nodes.get(0);
+		for (Event node : nodes.subList(1, nodes.size())) {
+			for (MessageFlow flow : getMessageFlows(node)) {
+				boolean isSource = flow.getSourceRef() == node;
+				if (isSource) {
+					flow.setSourceRef((InteractionNode) kept);
+				} else {
+					flow.setTargetRef((InteractionNode) kept);
+				}
+				BpmnDiagrams.reconnectMessageFlow(flow, kept, isSource);
+			}
 			delete(node);
 		}
 	}
@@ -255,6 +311,18 @@ public class BpmnRepairActions {
 		return !(node instanceof BoundaryEvent)
 				&& !(node instanceof SubProcess && ((SubProcess) node).isTriggeredByEvent())
 				&& !(node instanceof Activity && ((Activity) node).isIsForCompensation());
+	}
+
+	private static List<MessageFlow> getMessageFlows(Event event) {
+		List<MessageFlow> flows = new ArrayList<>();
+		for (Iterator<EObject> contents = EcoreUtil.getRootContainer(event).eAllContents(); contents.hasNext();) {
+			EObject content = contents.next();
+			if (content instanceof MessageFlow && (((MessageFlow) content).getSourceRef() == event
+					|| ((MessageFlow) content).getTargetRef() == event)) {
+				flows.add((MessageFlow) content);
+			}
+		}
+		return flows;
 	}
 
 	private static <T> List<T> getAll(org.eclipse.bpmn2.Process process, Class<T> type) {
