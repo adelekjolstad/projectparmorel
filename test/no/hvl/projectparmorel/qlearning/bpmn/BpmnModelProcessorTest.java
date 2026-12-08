@@ -141,6 +141,26 @@ class BpmnModelProcessorTest {
 		assertEquals(0, processor.tryApplyAction(extractErrors(model).get(0), loaded, model).size());
 	}
 
+	@Test
+	public void addedEventsAreNamed() {
+		assertEquals("Process started", nameAfter("addStartEvent", "g3_no_start", "StartEvent_new1"));
+		assertEquals("Process ended", nameAfter("addEndEvent", "g3_no_end", "EndEvent_new1"));
+	}
+
+	@Test
+	public void theEventKeptAfterRemovingOrMergingIsNamedAfterAllOfThem() {
+		String name = "Order shipped or Order rejected";
+		assertEquals(name, nameAfter("removeExtraEndEvents", "scenarios/s01_xor_split_two_ends", "End_1"));
+		assertEquals(name, nameAfter("mergeEndEvents", "scenarios/s01_xor_split_two_ends", "End_1"));
+	}
+
+	private String nameAfter(String actionName, String modelName, String eventId) {
+		BpmnModel model = BpmnTestModels.load(modelName);
+		List<Error> errors = extractErrors(model);
+		processor.tryApplyAction(errors.get(0), find(actionName, errors), model);
+		return ((FlowElement) ((Resource) model.getRepresentation()).getEObject(eventId)).getName();
+	}
+
 	/**
 	 * Checks that exactly the expected actions, written as name and context, are
 	 * found, and that each of them leaves a correct model when saved.

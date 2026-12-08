@@ -3,6 +3,7 @@ package no.hvl.projectparmorel.qlearning.bpmn;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -34,6 +35,8 @@ public class BpmnRepairActions {
 	private static final float EVENT_SIZE = 36;
 	private static final float GATEWAY_SIZE = 50;
 	private static final float SPACING = 50;
+	private static final String START_NAME = "Process started";
+	private static final String END_NAME = "Process ended";
 
 	private BpmnRepairActions() {
 	}
@@ -54,6 +57,7 @@ public class BpmnRepairActions {
 
 		StartEvent event = Bpmn2Factory.eINSTANCE.createStartEvent();
 		add(process, event, "StartEvent");
+		event.setName(START_NAME);
 		Bounds bounds = BpmnDiagrams.getBounds(firstNodes.get(0));
 		if (bounds != null) {
 			BpmnDiagrams.addShape(event, firstNodes.get(0), bounds.getX() - SPACING - EVENT_SIZE / 2,
@@ -81,6 +85,7 @@ public class BpmnRepairActions {
 
 		EndEvent event = Bpmn2Factory.eINSTANCE.createEndEvent();
 		add(process, event, "EndEvent");
+		event.setName(END_NAME);
 		Bounds bounds = BpmnDiagrams.getBounds(lastNodes.get(0));
 		if (bounds != null) {
 			BpmnDiagrams.addShape(event, lastNodes.get(0),
@@ -101,6 +106,7 @@ public class BpmnRepairActions {
 		if (events.size() < 2) {
 			return false;
 		}
+		events.get(0).setName(combineNames(events, START_NAME));
 		moveOutgoingFlows(events, events.get(0));
 		deleteAllButFirst(events);
 		return true;
@@ -114,6 +120,7 @@ public class BpmnRepairActions {
 		if (events.size() < 2) {
 			return false;
 		}
+		events.get(0).setName(combineNames(events, END_NAME));
 		moveIncomingFlows(events, events.get(0));
 		deleteAllButFirst(events);
 		return true;
@@ -138,6 +145,7 @@ public class BpmnRepairActions {
 					GATEWAY_SIZE);
 			BpmnDiagrams.moveHorizontally(kept, -(GATEWAY_SIZE + EVENT_SIZE) / 2 - SPACING);
 		}
+		kept.setName(combineNames(events, START_NAME));
 		moveOutgoingFlows(events, gateway);
 		deleteAllButFirst(events);
 		addFlow(process, kept, gateway);
@@ -163,6 +171,7 @@ public class BpmnRepairActions {
 					GATEWAY_SIZE);
 			BpmnDiagrams.moveHorizontally(kept, (GATEWAY_SIZE + EVENT_SIZE) / 2 + SPACING);
 		}
+		kept.setName(combineNames(events, END_NAME));
 		moveIncomingFlows(events, gateway);
 		deleteAllButFirst(events);
 		addFlow(process, gateway, kept);
@@ -183,6 +192,20 @@ public class BpmnRepairActions {
 		}
 		BpmnDiagrams.remove(element);
 		EcoreUtil.delete(element, true);
+	}
+
+	/**
+	 * Joins the different names of the events with "or", so that the event that is
+	 * kept describes all of them.
+	 */
+	private static String combineNames(List<? extends FlowNode> events, String nameIfUnnamed) {
+		Set<String> names = new LinkedHashSet<>();
+		for (FlowNode event : events) {
+			if (event.getName() != null && !event.getName().trim().isEmpty()) {
+				names.add(event.getName().trim());
+			}
+		}
+		return names.isEmpty() ? nameIfUnnamed : String.join(" or ", names);
 	}
 
 	private static void deleteAllButFirst(List<? extends FlowNode> nodes) {
