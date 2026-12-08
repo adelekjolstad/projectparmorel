@@ -61,6 +61,10 @@ public abstract class QModelFixer implements ModelFixer {
 	private List<Error> originalErrors;
 	private List<Integer> initialErrorCodes;
 	private List<QSolution> possibleSolutions;
+	/**
+	 * True when knowledge is loaded from file, but not yet used in a repair.
+	 */
+	private boolean loadedKnowledgeIsUnused = false;
 
 	public QModelFixer() {
 		errorsToFix = new ArrayList<Error>();
@@ -107,11 +111,13 @@ public abstract class QModelFixer implements ModelFixer {
 	public QModelFixer(List<PreferenceOption> preferences) {
 		this();
 		rewardCalculator = new RewardCalculator(knowledge, preferences);
+		influenceWeightsFromLoadedKnowledge();
 	}
 
 	@Override
 	public void setPreferences(List<PreferenceOption> preferences) {
 		rewardCalculator = new RewardCalculator(knowledge, preferences);
+		influenceWeightsFromLoadedKnowledge();
 		updateRewardCalculator();
 	}
 
@@ -128,9 +134,8 @@ public abstract class QModelFixer implements ModelFixer {
 	}
 
 	/**
-	 * Loads knowledge from file and influences the weights in the q-table from this
-	 * based on preferences. Only 20 % of the value from before is loaded. This
-	 * allows for new learnings to be acquired.
+	 * Loads knowledge from file and clears the weights in the q-table. The weights
+	 * are influenced by the loaded knowledge when the preferences are set.
 	 * 
 	 * This also reduces the number of episodes and the chance for taking random
 	 * actions. More previous knowledge reduces the need for many episodes and
@@ -140,9 +145,25 @@ public abstract class QModelFixer implements ModelFixer {
 		boolean success = knowledge.load();
 		if (success) {
 			knowledge.clearWeights();
-			rewardCalculator.influenceWeightsFromPreferencesBy(0.2);
+			loadedKnowledgeIsUnused = true;
 			numberOfEpisodes = 12;
 			randomFactor = 0.15;
+		}
+	}
+
+	/**
+	 * Influences the weights in the q-table from the loaded knowledge based on
+	 * preferences. Only 20 % of the value from before is used. This allows for new
+	 * learnings to be acquired.
+	 * 
+	 * The weights are cleared first, so that setting the preferences several times
+	 * does not add the influence more than once. After the first repair nothing is
+	 * done, in order to keep the weights learned in this execution.
+	 */
+	private void influenceWeightsFromLoadedKnowledge() {
+		if (loadedKnowledgeIsUnused) {
+			knowledge.clearWeights();
+			rewardCalculator.influenceWeightsFromPreferencesBy(0.2);
 		}
 	}
 
@@ -207,6 +228,7 @@ public abstract class QModelFixer implements ModelFixer {
 		}
 
 		LOGGER.info("Number of episodes: " + numberOfEpisodes);
+		loadedKnowledgeIsUnused = false;
 		while (episode < numberOfEpisodes) {
 			File episodeModelFile = createDuplicateFile(duplicateFile,
 					originalModel.getParent() + "parmorel_temp_solution_" + episode + "_" + originalModel.getName());
