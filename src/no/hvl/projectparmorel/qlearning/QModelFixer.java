@@ -263,6 +263,7 @@ public abstract class QModelFixer implements ModelFixer {
 		}
 		rewardCalculator.rewardPostRepair(possibleSolutions);
 		QSolution bestSequence = findSolutionWithHighestWeight(possibleSolutions);
+		logCompetingSolutions(bestSequence);
 		duplicateFile.delete();
 
 		long endTime = System.currentTimeMillis();
@@ -275,6 +276,26 @@ public abstract class QModelFixer implements ModelFixer {
 
 		saveKnowledge();
 		return bestSequence;
+	}
+
+	/**
+	 * Logs the different solutions that were found with their total reward, the
+	 * highest first, to show which of them competed for being the best.
+	 */
+	private void logCompetingSolutions(QSolution best) {
+		List<QSolution> sorted = new ArrayList<>(possibleSolutions);
+		sorted.sort((first, second) -> Double.compare(second.getWeight(), first.getWeight()));
+		StringBuilder text = new StringBuilder("SOLUTIONS THAT COMPETED, highest total reward first:");
+		for (QSolution solution : sorted) {
+			text.append("\n").append(solution == best ? "  BEST  " : "        ").append(solution.getWeight())
+					.append("  ");
+			List<String> actions = new ArrayList<>();
+			for (AppliedAction applied : solution.getSequence()) {
+				actions.add(applied.getAction().getName() + " in context " + applied.getAction().getContextId());
+			}
+			text.append(String.join(", then ", actions));
+		}
+		LOGGER.info(text.toString());
 	}
 
 	/**
