@@ -1,10 +1,16 @@
 package no.hvl.projectparmorel.qlearning.bpmn;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 
+import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.parsers.ParserConfigurationException;
+
+import org.eclipse.bpmn2.FlowNode;
+import org.eclipse.bpmn2.SequenceFlow;
 import org.eclipse.emf.common.util.URI;
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.emf.ecore.resource.Resource;
@@ -12,6 +18,9 @@ import org.eclipse.emf.ecore.resource.ResourceSet;
 import org.eclipse.emf.ecore.util.EcoreUtil.Copier;
 import org.eclipse.emf.ecore.xmi.XMLResource;
 import org.eclipse.emf.ecore.xmi.XMLResource.URIHandler;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
+import org.xml.sax.SAXException;
 
 import no.hvl.projectparmorel.qlearning.Model;
 import no.hvl.projectparmorel.qlearning.ModelType;
@@ -22,7 +31,40 @@ public class BpmnModel implements Model {
 
 	public BpmnModel(ResourceSet resourceSet, Resource model, URI destinationURI) {
 		this.model = model;
+		connectSequenceFlows(resourceSet, model);
 		modelCopy = resourceSet.createResource(destinationURI);
+	}
+
+	/**
+	 * Sets the source and target of the sequence flows from the file. The library
+	 * only reads them through the incoming and outgoing tags of the nodes, which are
+	 * optional in BPMN.
+	 */
+	private static void connectSequenceFlows(ResourceSet resourceSet, Resource model) {
+		try (InputStream file = resourceSet.getURIConverter().createInputStream(model.getURI())) {
+			DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+			factory.setNamespaceAware(true);
+			NodeList flows = factory.newDocumentBuilder().parse(file).getElementsByTagNameNS("*", "sequenceFlow");
+			for (int i = 0; i < flows.getLength(); i++) {
+				Element element = (Element) flows.item(i);
+				EObject flow = model.getEObject(element.getAttribute("id"));
+				if (flow instanceof SequenceFlow) {
+					connect((SequenceFlow) flow, model.getEObject(element.getAttribute("sourceRef")),
+							model.getEObject(element.getAttribute("targetRef")));
+				}
+			}
+		} catch (IOException | ParserConfigurationException | SAXException exception) {
+			throw new IllegalArgumentException("Could not read " + model.getURI(), exception);
+		}
+	}
+
+	private static void connect(SequenceFlow flow, EObject source, EObject target) {
+		if (flow.getSourceRef() == null && source instanceof FlowNode) {
+			flow.setSourceRef((FlowNode) source);
+		}
+		if (flow.getTargetRef() == null && target instanceof FlowNode) {
+			flow.setTargetRef((FlowNode) target);
+		}
 	}
 
 	@Override

@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Iterator;
 
+import org.eclipse.bpmn2.FlowNode;
 import org.eclipse.bpmn2.SequenceFlow;
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.emf.ecore.resource.Resource;
@@ -39,5 +40,14 @@ class BpmnModelTest {
 		String saved = new String(Files.readAllBytes(file.toPath()), "UTF-8");
 		assertTrue(saved.contains("bpmnElement=\"Start_1\""));
 		assertFalse(saved.contains("bpmnElement=\"#"));
+	}
+
+	@Test
+	public void sequenceFlowsAreConnectedWithoutIncomingAndOutgoingTags() {
+		Resource model = (Resource) BpmnTestModels.load("scenarios/s11_without_incoming_outgoing")
+				.getRepresentation();
+		FlowNode split = (FlowNode) model.getEObject("Split");
+		assertEquals(1, split.getIncoming().size());
+		assertEquals(2, split.getOutgoing().size());
 	}
 }

@@ -15,7 +15,10 @@ import java.util.TreeSet;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 
+import org.eclipse.bpmn2.ExclusiveGateway;
 import org.eclipse.bpmn2.FlowElement;
+import org.eclipse.bpmn2.MessageFlow;
+import org.eclipse.bpmn2.ParallelGateway;
 import org.eclipse.bpmn2.SequenceFlow;
 import org.eclipse.bpmn2.di.BPMNEdge;
 import org.eclipse.bpmn2.di.BPMNShape;
@@ -139,6 +142,60 @@ class BpmnModelProcessorTest {
 
 		Action loaded = new BpmnAction(element);
 		assertEquals(0, processor.tryApplyAction(extractErrors(model).get(0), loaded, model).size());
+	}
+
+	@Test
+	public void addedEventsAreNamed() {
+		assertEquals("Process started", nameAfter("addStartEvent", "g3_no_start", "StartEvent_new1"));
+		assertEquals("Process ended", nameAfter("addEndEvent", "g3_no_end", "EndEvent_new1"));
+	}
+
+	@Test
+	public void theEventKeptAfterRemovingOrMergingIsNamedAfterAllOfThem() {
+		String name = "Order shipped or Order rejected";
+		assertEquals(name, nameAfter("removeExtraEndEvents", "scenarios/s01_xor_split_two_ends", "End_1"));
+		assertEquals(name, nameAfter("mergeEndEvents", "scenarios/s01_xor_split_two_ends", "End_1"));
+	}
+
+	@Test
+	public void mergedEndEventsAreJoinedTheWayThePathsWereSplit() {
+		assertTrue(modelAfter("mergeEndEvents", "scenarios/s01_xor_split_two_ends")
+				.getEObject("Gateway_new1") instanceof ExclusiveGateway);
+		assertTrue(modelAfter("mergeEndEvents", "scenarios/s02_and_split_two_ends")
+				.getEObject("Gateway_new1") instanceof ParallelGateway);
+	}
+
+	@Test
+	public void noGatewayIsAddedWhenTheStartEventsLeadToTheSameNode() {
+		assertNull(modelAfter("mergeStartEvents", "g3_two_starts").getEObject("Gateway_new1"));
+	}
+
+	@Test
+	public void messageFlowsAreMovedToTheKeptEvent() {
+		for (String action : Arrays.asList("removeExtraEndEvents", "mergeEndEvents")) {
+			Resource model = modelAfter(action, "scenarios/s09_pools_message_flow");
+			for (Iterator<EObject> contents = model.getAllContents(); contents.hasNext();) {
+				EObject object = contents.next();
+				if (object instanceof MessageFlow) {
+					assertNotNull(((MessageFlow) object).getSourceRef(), action);
+					assertNotNull(((MessageFlow) object).getTargetRef(), action);
+				}
+			}
+		}
+	}
+
+	private Resource modelAfter(String actionName, String modelName) {
+		BpmnModel model = BpmnTestModels.load(modelName);
+		List<Error> errors = extractErrors(model);
+		processor.tryApplyAction(errors.get(0), find(actionName, errors), model);
+		return (Resource) model.getRepresentation();
+	}
+
+	private String nameAfter(String actionName, String modelName, String eventId) {
+		BpmnModel model = BpmnTestModels.load(modelName);
+		List<Error> errors = extractErrors(model);
+		processor.tryApplyAction(errors.get(0), find(actionName, errors), model);
+		return ((FlowElement) ((Resource) model.getRepresentation()).getEObject(eventId)).getName();
 	}
 
 	/**

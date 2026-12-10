@@ -15,6 +15,7 @@ public class RewardCalculator {
 	private Knowledge knowledge;
 	private List<Preference> preferences;
 	private List<PreferenceOption> preferenceOptions;
+	private BpmnCorrectnessReward bpmnReward = new BpmnCorrectnessReward();
 
 	public RewardCalculator(Knowledge knowledge, List<PreferenceOption> preferences) {
 		this.knowledge = knowledge;
@@ -94,6 +95,7 @@ public class RewardCalculator {
 	 * @param model
 	 */
 	public void initializePreferencesBeforeChoosingAction(Model model) {
+		bpmnReward.initializeBeforeApplyingAction(model);
 		for (Preference preference : preferences) {
 			if (preference instanceof InitializablePreference) {
 				InitializablePreference pref = (InitializablePreference) preference;
@@ -111,7 +113,8 @@ public class RewardCalculator {
 	 * @return the reward
 	 */
 	public int calculateRewardFor(Model model, Error currentErrorToFix, Action action) {
-		int reward = 0;
+		// Not a preference, so it is not remembered as a tag.
+		int reward = bpmnReward.rewardFor(model);
 
 		int contextId = action.getContextId();
 		for (Preference preference : preferences) {

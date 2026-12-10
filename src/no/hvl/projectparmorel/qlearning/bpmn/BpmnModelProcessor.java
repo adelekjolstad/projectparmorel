@@ -3,9 +3,11 @@ package no.hvl.projectparmorel.qlearning.bpmn;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.logging.Logger;
 
 import org.eclipse.bpmn2.FlowElement;
 import org.eclipse.emf.common.notify.NotificationChain;
@@ -21,10 +23,12 @@ import no.hvl.projectparmorel.qlearning.ErrorExtractor;
 import no.hvl.projectparmorel.qlearning.Model;
 import no.hvl.projectparmorel.qlearning.ModelProcessor;
 import no.hvl.projectparmorel.qlearning.ModelType;
+import no.hvl.projectparmorel.qlearning.QModelFixer;
 import no.hvl.projectparmorel.qlearning.knowledge.Knowledge;
 import no.hvl.projectparmorel.qlearning.knowledge.QTable;
 
 public class BpmnModelProcessor implements ModelProcessor {
+	private static final Logger LOGGER = Logger.getLogger(QModelFixer.LOGGER_NAME);
 	private Knowledge knowledge;
 	private ErrorExtractor errorExtractor;
 	private ActionExtractor actionExtractor;
@@ -58,16 +62,27 @@ public class BpmnModelProcessor implements ModelProcessor {
 			if (errorCodesInQTable.contains(error.getCode())) {
 				continue;
 			}
+			LOGGER.info("Finding the actions that repair error " + error.getCode() + ". Each action is tried in each"
+					+ " context on a copy of the model. Context 0 is the process, the others are the elements.");
+			List<String> relevant = new ArrayList<>();
+			int triedCombinations = 0;
 			for (int contextId = 0; contextId < error.getContexts().size(); contextId++) {
 				for (Action action : possibleActions) {
 					Resource copy = (Resource) model.getRepresentationCopy();
-					if (apply(action, error, contextId, copy) && isRepaired(error, errors, copy)
-							&& !qTable.containsActionForErrorAndContext(error.getCode(), contextId, action.getId())) {
-						qTable.setAction(error.getCode(), contextId,
-								new BpmnAction(action.getId(), action.getName(), action.getMethod(), contextId));
+					String tried = action.getName() + " in context " + contextId;
+					triedCombinations++;
+					if (apply(action, error, contextId, copy) && isRepaired(error, errors, copy)) {
+						LOGGER.info("Relevant, repairs the error: " + tried);
+						relevant.add(tried);
+						if (!qTable.containsActionForErrorAndContext(error.getCode(), contextId, action.getId())) {
+							qTable.setAction(error.getCode(), contextId,
+									new BpmnAction(action.getId(), action.getName(), action.getMethod(), contextId));
+						}
 					}
 				}
 			}
+			LOGGER.info("Tried " + triedCombinations + " combinations of action and context for error "
+					+ error.getCode() + ". Kept in the Q-table: " + relevant);
 			if (!qTable.containsErrorCode(error.getCode())) {
 				unsupportedErrors.add(error.getCode());
 			}

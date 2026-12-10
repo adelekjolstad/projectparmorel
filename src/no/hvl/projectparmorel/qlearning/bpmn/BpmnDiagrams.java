@@ -6,8 +6,10 @@ import java.util.List;
 
 import org.eclipse.bpmn2.BaseElement;
 import org.eclipse.bpmn2.FlowNode;
+import org.eclipse.bpmn2.MessageFlow;
 import org.eclipse.bpmn2.SequenceFlow;
 import org.eclipse.bpmn2.di.BPMNEdge;
+import org.eclipse.bpmn2.di.BPMNLabel;
 import org.eclipse.bpmn2.di.BPMNPlane;
 import org.eclipse.bpmn2.di.BPMNShape;
 import org.eclipse.bpmn2.di.BpmnDiFactory;
@@ -103,6 +105,22 @@ class BpmnDiagrams {
 	}
 
 	/**
+	 * Moves one end of the edge of a message flow to the top or bottom of the node,
+	 * whichever faces the other end.
+	 */
+	static void reconnectMessageFlow(MessageFlow flow, FlowNode node, boolean isSource) {
+		BPMNEdge edge = find(flow, BPMNEdge.class);
+		Bounds bounds = getBounds(node);
+		if (edge == null || bounds == null || edge.getWaypoint().size() < 2) {
+			return;
+		}
+		int last = edge.getWaypoint().size() - 1;
+		Point other = edge.getWaypoint().get(isSource ? last : 0);
+		float y = other.getY() > centerY(bounds) ? bounds.getY() + bounds.getHeight() : bounds.getY();
+		edge.getWaypoint().set(isSource ? 0 : last, createPoint(centerX(bounds), y));
+	}
+
+	/**
 	 * Gets the points needed to get from the specified point to a shape, starting
 	 * with the one closest to the point.
 	 *
@@ -132,12 +150,16 @@ class BpmnDiagrams {
 	}
 
 	/**
-	 * Moves a shape horizontally, without moving its edges.
+	 * Moves a shape and its label horizontally, without moving its edges.
 	 */
 	static void moveHorizontally(FlowNode node, float distance) {
 		Bounds bounds = getBounds(node);
 		if (bounds != null) {
 			bounds.setX(bounds.getX() + distance);
+			BPMNLabel label = find(node, BPMNShape.class).getLabel();
+			if (label != null && label.getBounds() != null) {
+				label.getBounds().setX(label.getBounds().getX() + distance);
+			}
 		}
 	}
 
