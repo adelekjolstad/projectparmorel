@@ -9,12 +9,17 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import org.eclipse.bpmn2.Association;
+import org.eclipse.bpmn2.FlowNode;
 import org.eclipse.emf.ecore.resource.Resource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import no.hvl.projectparmorel.Solution;
+import no.hvl.projectparmorel.qlearning.Action;
 import no.hvl.projectparmorel.qlearning.AppliedAction;
+import no.hvl.projectparmorel.qlearning.Error;
+import no.hvl.projectparmorel.qlearning.knowledge.Knowledge;
 import no.hvl.projectparmorel.qlearning.QSolution;
 import no.hvl.projectparmorel.qlearning.reward.PreferenceOption;
 
@@ -41,10 +46,12 @@ class BpmnScenarioTest {
 		for (String scenario : new String[] { "s01_xor_split_two_ends", "s02_and_split_two_ends",
 				"s06_boundary_event", "s08_compensation", "s09_pools_message_flow", "s10_no_end_two_branches",
 				"s11_without_incoming_outgoing", "s12_add_events_with_boundary",
-				"s13_add_events_with_event_subprocess" }) {
+				"s13_add_events_with_event_subprocess", "s14_compensation_boundary_two_ends" }) {
 			BpmnQuality before = quality(new File(BpmnTestModels.FOLDER, "scenarios/" + scenario + ".bpmn"));
 			Solution solution = repair(scenario);
-			assertEquals(0, quality(solution.getModel()).newDefectsSince(before), scenario);
+			BpmnQuality after = quality(solution.getModel());
+			assertEquals(0, after.newSeriousDefectsSince(before), scenario);
+			assertEquals(0, after.newMinorDefectsSince(before), scenario);
 		}
 	}
 
@@ -52,6 +59,56 @@ class BpmnScenarioTest {
 	public void deletionIsNotChosenEvenIfThePreferencesFavourIt() throws Exception {
 		Solution solution = repair("s01_xor_split_two_ends", PreferenceOption.REPAIR_HIGH_IN_CONTEXT_HIERARCHY);
 		assertEquals("mergeEndEvents", actions(solution).get(0));
+	}
+
+	@Test
+	public void compensationIsLeftAloneWhenEndEventsAreMerged() throws Exception {
+		Resource model = (Resource) BpmnTestModels.load(repair("s14_compensation_boundary_two_ends").getModel())
+				.getRepresentation();
+		Association association = (Association) model.getEObject("Association_1");
+		assertSame(model.getEObject("Boundary_1"), association.getSourceRef());
+		assertSame(model.getEObject("Task_2"), association.getTargetRef());
+		assertTrue(((FlowNode) model.getEObject("Task_2")).getIncoming().isEmpty());
+		assertNull(model.getEObject("End_2"));
+	}
+
+	/**
+	 * A known limitation: the rule is only checked at the level of the process.
+	 */
+	@Test
+	public void endEventsInSubProcessesAreNotDetected() {
+		assertTrue(new BpmnErrorExtractor()
+				.extractErrorsFrom(BpmnTestModels.load("scenarios/s07_subprocess").getRepresentation(), true)
+				.isEmpty());
+	}
+
+	@Test
+	public void aMissingGatewayIsMinorButAnUnconnectedPathIsSerious() {
+		assertDefects("g3_two_ends", 0, 1, "removeExtraEndEvents", 0);
+		assertDefects("g3_two_ends", 1, 1, "delete", 1);
+		assertDefects("g3_two_ends", 0, 0, "mergeEndEvents", 0);
+	}
+
+	@Test
+	public void deletingAnEventLosesItsNameButRemovingOrMergingKeepsIt() {
+		assertDefects("g3_two_starts", 0, 1, "delete", 2);
+		assertDefects("g3_two_starts", 0, 0, "removeExtraStartEvents", 0);
+		assertDefects("g3_two_starts", 0, 0, "mergeStartEvents", 0);
+	}
+
+	private void assertDefects(String modelName, int serious, int minor, String actionName, int contextId) {
+		BpmnModel model = BpmnTestModels.load(modelName);
+		Resource resource = (Resource) model.getRepresentation();
+		BpmnQuality before = BpmnQuality.of(resource);
+		Knowledge knowledge = new Knowledge();
+		List<Error> errors = new BpmnErrorExtractor().extractErrorsFrom(resource, true);
+		Action found = new BpmnActionExtractor().extractActionsNotInQTableFor(knowledge.getQTable(), errors).stream()
+				.filter(action -> action.getName().equals(actionName)).findFirst().get();
+		new BpmnModelProcessor(knowledge).tryApplyAction(errors.get(0),
+				new BpmnAction(found.getId(), found.getName(), found.getMethod(), contextId), model);
+		BpmnQuality after = BpmnQuality.of(resource);
+		assertEquals(serious, after.newSeriousDefectsSince(before), actionName);
+		assertEquals(minor, after.newMinorDefectsSince(before), actionName);
 	}
 
 	private void assertChosen(String scenario, String action) throws Exception {

@@ -13,7 +13,8 @@ import no.hvl.projectparmorel.qlearning.bpmn.BpmnQuality;
  */
 class BpmnCorrectnessReward {
 	private static final int PER_ERROR_REPAIRED = 500;
-	private static final int PER_NEW_DEFECT = 1000;
+	private static final int PER_SERIOUS_DEFECT = 1000;
+	private static final int PER_MINOR_DEFECT = 200;
 
 	private BpmnQuality qualityBefore;
 	private int errorsBefore;
@@ -33,9 +34,11 @@ class BpmnCorrectnessReward {
 		if (model.getModelType() != ModelType.BPMN2 || qualityBefore == null) {
 			return 0;
 		}
-		int defects = BpmnQuality.of((Resource) model.getRepresentation()).newDefectsSince(qualityBefore);
-		if (defects > 0) {
-			return -PER_NEW_DEFECT * defects;
+		BpmnQuality after = BpmnQuality.of((Resource) model.getRepresentation());
+		int penalty = PER_SERIOUS_DEFECT * after.newSeriousDefectsSince(qualityBefore)
+				+ PER_MINOR_DEFECT * after.newMinorDefectsSince(qualityBefore);
+		if (penalty > 0) {
+			return -penalty;
 		}
 		return PER_ERROR_REPAIRED * Math.max(0, errorsBefore - countErrors(model));
 	}

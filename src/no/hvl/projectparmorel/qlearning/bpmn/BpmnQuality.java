@@ -27,19 +27,23 @@ import org.eclipse.emf.ecore.resource.Resource;
  */
 public class BpmnQuality {
 	private final int unconnectedNodes;
-	private final int joinsAndSplitsWithoutGateway;
+	private final int harmfulJoinsAndSplitsWithoutGateway;
+	private final int harmlessJoinsWithoutGateway;
 	private final int wrongJoins;
 	private final int pointlessGateways;
 	private final int messageFlows;
 	private final int eventDefinitions;
+	private final List<String> startAndEndEventNames;
 
 	private BpmnQuality(Resource model) {
 		int unconnected = 0;
-		int implicit = 0;
+		int harmful = 0;
+		int harmless = 0;
 		int wrong = 0;
 		int pointless = 0;
 		int messages = 0;
 		int definitions = 0;
+		List<String> names = new ArrayList<>();
 		for (Iterator<EObject> contents = model.getAllContents(); contents.hasNext();) {
 			EObject content = contents.next();
 			if (content instanceof MessageFlow && ((MessageFlow) content).getSourceRef() != null
@@ -48,6 +52,10 @@ public class BpmnQuality {
 			}
 			if (content instanceof Event && BpmnRepairActions.hasDefinition((Event) content)) {
 				definitions++;
+			}
+			if ((content instanceof StartEvent || content instanceof EndEvent) && ((Event) content).getName() != null
+					&& !((Event) content).getName().trim().isEmpty()) {
+				names.add(((Event) content).getName().trim());
 			}
 			if (!(content instanceof FlowNode)) {
 				continue;
@@ -66,15 +74,23 @@ public class BpmnQuality {
 					wrong++;
 				}
 			} else {
-				implicit += (in > 1 ? 1 : 0) + (out > 1 ? 1 : 0);
+				// A split without a gateway takes all the paths.
+				harmful += out > 1 ? 1 : 0;
+				if (in > 1 && isHarmlessWithoutGateway(node)) {
+					harmless++;
+				} else if (in > 1) {
+					harmful++;
+				}
 			}
 		}
 		unconnectedNodes = unconnected;
-		joinsAndSplitsWithoutGateway = implicit;
+		harmfulJoinsAndSplitsWithoutGateway = harmful;
+		harmlessJoinsWithoutGateway = harmless;
 		wrongJoins = wrong;
 		pointlessGateways = pointless;
 		messageFlows = messages;
 		eventDefinitions = definitions;
+		startAndEndEventNames = names;
 	}
 
 	public static BpmnQuality of(Resource model) {
@@ -82,14 +98,56 @@ public class BpmnQuality {
 	}
 
 	/**
-	 * Counts the defects in this measurement that were not there before. Each kind is
-	 * counted on its own, so that repairing one kind does not hide another.
+	 * Counts the defects that break the model or change what it does, and were not
+	 * there before. Each kind is counted on its own, so that repairing one kind does
+	 * not hide another.
 	 */
-	public int newDefectsSince(BpmnQuality before) {
+	public int newSeriousDefectsSince(BpmnQuality before) {
 		return increase(before.unconnectedNodes, unconnectedNodes)
-				+ increase(before.joinsAndSplitsWithoutGateway, joinsAndSplitsWithoutGateway)
-				+ increase(before.wrongJoins, wrongJoins) + increase(before.pointlessGateways, pointlessGateways)
-				+ increase(messageFlows, before.messageFlows) + increase(eventDefinitions, before.eventDefinitions);
+				+ increase(before.harmfulJoinsAndSplitsWithoutGateway, harmfulJoinsAndSplitsWithoutGateway)
+				+ increase(before.wrongJoins, wrongJoins) + increase(messageFlows, before.messageFlows)
+				+ increase(eventDefinitions, before.eventDefinitions);
+	}
+
+	/**
+	 * Counts the new defects that only make the model harder to read.
+	 */
+	public int newMinorDefectsSince(BpmnQuality before) {
+		return increase(before.harmlessJoinsWithoutGateway, harmlessJoinsWithoutGateway)
+				+ increase(before.pointlessGateways, pointlessGateways) + countLostNamesSince(before);
+	}
+
+	/**
+	 * Counts the names of start and end events from before that no event has any
+	 * more. A name is kept if it is part of another name, such as "A or B".
+	 */
+	private int countLostNamesSince(BpmnQuality before) {
+		int lost = 0;
+		for (String name : before.startAndEndEventNames) {
+			if (startAndEndEventNames.stream().noneMatch(remaining -> remaining.contains(name))) {
+				lost++;
+			}
+		}
+		return lost;
+	}
+
+	/**
+	 * Checks if paths can meet in the node without a gateway and behave the same:
+	 * alternative paths, or an end event that does nothing when reached.
+	 */
+	private static boolean isHarmlessWithoutGateway(FlowNode node) {
+		if (node instanceof EndEvent && !BpmnRepairActions.hasDefinition((EndEvent) node)) {
+			return true;
+		}
+		return BpmnPaths.createJoinFor(sourcesOf(node)) instanceof ExclusiveGateway;
+	}
+
+	private static List<FlowNode> sourcesOf(FlowNode node) {
+		List<FlowNode> sources = new ArrayList<>();
+		for (SequenceFlow flow : node.getIncoming()) {
+			sources.add(flow.getSourceRef());
+		}
+		return sources;
 	}
 
 	private static int increase(int from, int to) {
@@ -109,11 +167,7 @@ public class BpmnQuality {
 	 * split.
 	 */
 	private static boolean isWrongJoin(Gateway gateway) {
-		List<FlowNode> sources = new ArrayList<>();
-		for (SequenceFlow flow : gateway.getIncoming()) {
-			sources.add(flow.getSourceRef());
-		}
-		Gateway expected = BpmnPaths.createJoinFor(sources);
+		Gateway expected = BpmnPaths.createJoinFor(sourcesOf(gateway));
 		return gateway instanceof ExclusiveGateway && !(expected instanceof ExclusiveGateway)
 				|| gateway instanceof ParallelGateway && !(expected instanceof ParallelGateway)
 				|| gateway instanceof InclusiveGateway && !(expected instanceof InclusiveGateway);
